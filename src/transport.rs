@@ -76,16 +76,26 @@ impl Transport for SerialUart {
 
     fn send(&mut self, frame: &TelemetryFrame) -> Result<(), Self::Error> {
         let json = serde_json::to_string(frame).map_err(|_| TransportError::Bus)?;
-        let line: heapless::Vec<u8, 512> = json
-            .bytes()
-            .chain(core::iter::once(b'\n'))
-            .collect();
-        let bytes = line.as_slice();
+        // Write JSON + newline directly without heapless buffering (avoids
+        // collect() panic when payload exceeds 512 bytes).
+        let bytes = json.as_bytes();
         let mut written = 0;
         while written < bytes.len() {
             let n = self
                 .uart
                 .write(&bytes[written..])
+                .map_err(|_| TransportError::Bus)?;
+            if n == 0 {
+                return Err(TransportError::Bus);
+            }
+            written += n;
+        }
+        let nl = [b'\n'];
+        let mut written = 0;
+        while written < nl.len() {
+            let n = self
+                .uart
+                .write(&nl[written..])
                 .map_err(|_| TransportError::Bus)?;
             if n == 0 {
                 return Err(TransportError::Bus);

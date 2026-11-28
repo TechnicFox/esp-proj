@@ -23,17 +23,17 @@ impl TelemetryBuilder {
         }
     }
 
-    pub fn build_frame(&mut self, samples: [ImuSample; 6], t_us: u64) -> TelemetryFrame {
+    pub fn build_frame(&mut self, samples: [ImuSample; 6], t_us: u64, dt: f32) -> TelemetryFrame {
         let mut frame = TelemetryFrame::new(self.seq, t_us, false);
         self.seq = self.seq.wrapping_add(1);
 
         // Palm (index 0)
-        let palm = self.fuse(0, samples[0]);
+        let palm = self.fuse(0, samples[0], dt);
         frame.palm = palm;
 
         // Fingers (indices 1..=5), relative to palm
         for i in 1..=5 {
-            let raw = self.fuse(i, samples[i]);
+            let raw = self.fuse(i, samples[i], dt);
             // Convert palm-relative attitude via alignment helper
             let palm_rpy = attitude_to_rpy(&frame.palm.attitude);
             let finger_rpy = attitude_to_rpy(&raw.attitude);
@@ -52,9 +52,9 @@ impl TelemetryBuilder {
         frame
     }
 
-    fn fuse(&mut self, index: usize, sample: ImuSample) -> SensorSample {
+    fn fuse(&mut self, index: usize, sample: ImuSample, dt: f32) -> SensorSample {
         let aligned = align_sample(&self.mountings[index], sample);
-        self.filters[index].update(&aligned);
+        self.filters[index].update(&aligned, dt);
         let [roll, pitch, yaw] = self.filters[index].attitude();
         SensorSample {
             status: SensorStatus::Ready,

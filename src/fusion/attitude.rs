@@ -26,7 +26,7 @@ impl Madgwick {
         self.q = [1.0, 0.0, 0.0, 0.0];
     }
 
-    pub fn update(&mut self, sample: &ImuSample) {
+    pub fn update(&mut self, sample: &ImuSample, dt: f32) {
         let [q0, q1, q2, q3] = self.q;
         let [gx, gy, gz] = sample.gyro;
         let [ax, ay, az] = sample.accel;
@@ -63,10 +63,10 @@ impl Madgwick {
         let qd2 = 0.5 * (q0 * gy - q1 * gz + q3 * gx) - self.beta * s2;
         let qd3 = 0.5 * (q0 * gz + q1 * gy - q2 * gx) - self.beta * s3;
 
-        self.q[0] += qd0 * self.dt;
-        self.q[1] += qd1 * self.dt;
-        self.q[2] += qd2 * self.dt;
-        self.q[3] += qd3 * self.dt;
+        self.q[0] += qd0 * dt;
+        self.q[1] += qd1 * dt;
+        self.q[2] += qd2 * dt;
+        self.q[3] += qd3 * dt;
 
         let qnorm = sqrtf(self.q.iter().map(|v| v * v).sum::<f32>());
         if qnorm > 1e-6 {

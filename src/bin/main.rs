@@ -8,13 +8,12 @@
 #![deny(clippy::large_stack_frames)]
 
 use embassy_executor::Spawner;
-use embassy_time::{Duration, Timer};
+use embassy_time::{Duration, Instant, Timer};
 use esp_hal::clock::CpuClock;
 use esp_hal::i2c::master::Config as I2cConfig;
 use esp_hal::peripherals::BT;
 use esp_hal::timer::timg::TimerGroup;
 use esp_hal::uart::{Config as UartConfig, UartTx};
-use esp_println::print;
 use log::{error, info};
 use esp_proj::ble::run_ble_hid;
 use esp_proj::ble::BleHidTransport;
@@ -105,13 +104,18 @@ async fn main(spawner: Spawner) -> ! {
     let mut ble = BleHidTransport;
 
     // ---- Fusion ----
-    let dt = 1.0 / POLL_HZ as f32;
-    let mut builder = TelemetryBuilder::new(dt, 0.1);
+    let dt_nominal = 1.0 / POLL_HZ as f32;
+    let mut builder = TelemetryBuilder::new(dt_nominal, 0.1);
 
     let mut poll_count: u32 = 0;
     let mut t_us: u64 = 0;
+    let mut last_instant = Instant::now();
 
     loop {
+        let now = Instant::now();
+        let dt = now.duration_since(last_instant).as_micros() as f32 / 1_000_000.0;
+        last_instant = now;
+
         // Read all 6 IMUs (palm direct, fingers via mux channels)
         let mut samples = [esp_proj::drivers::ImuSample::zero(); 6];
 
@@ -136,12 +140,11 @@ async fn main(spawner: Spawner) -> ! {
 
         // Emit at 100 Hz (decimate)
         if poll_count % EMIT_DECIMATION == 0 {
-            let frame = builder.build_frame(samples, t_us);
+            let frame = builder.build_frame(samples, t_us, dt);
             let json = serde_json::to_string(&frame).unwrap_or_default();
-            info!("{}", json);
 
             // Clean JSON on UART0 (/dev/ttyACM0) for desktop app — no log prefix.
-            print!("{}\n", json);
+            esp_println::println!("{}", json);
 
             // Send to serial debug (UART1 GPIO4) and BLE HID (production).
             let _ = serial.send(&frame);
