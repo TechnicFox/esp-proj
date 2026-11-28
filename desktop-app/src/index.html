@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BIHMO Air Hand Tracker</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+        min-height: 100vh;
+        padding: 2rem;
+      }
+      .container { max-width: 800px; margin: 0 auto; }
+      h1 { font-size: 1.5rem; margin-bottom: 1.5rem; color: #f8fafc; }
+      .card {
+        background: #1e293b;
+        border-radius: 0.5rem;
+        padding: 1.5rem;
+        margin-bottom: 1rem;
+        border: 1px solid #334155;
+      }
+      .status { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+      .status-indicator {
+        width: 10px; height: 10px; border-radius: 50%;
+        background: #ef4444;
+      }
+      .status-indicator.connected { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+      .status-text { font-weight: 500; }
+      button {
+        background: #3b82f6; color: white; border: none;
+        padding: 0.5rem 1rem; border-radius: 0.25rem;
+        cursor: pointer; font-size: 0.9rem;
+      }
+      button:hover { background: #2563eb; }
+      button:disabled { background: #64748b; cursor: not-allowed; }
+      button.danger { background: #ef4444; }
+      button.danger:hover { background: #dc2626; }
+      .port-select {
+        width: 100%; padding: 0.5rem; border-radius: 0.25rem;
+        border: 1px solid #475569; background: #0f172a; color: #e2e8f0;
+        margin-bottom: 0.5rem;
+      }
+      .telemetry-grid {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+      }
+      .telemetry-item {
+        background: #0f172a; padding: 1rem; border-radius: 0.25rem;
+        border: 1px solid #334155;
+      }
+      .telemetry-label { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; }
+      .telemetry-value { font-size: 1.5rem; font-family: monospace; margin-top: 0.25rem; }
+      .mouse-visual {
+        width: 200px; height: 200px; border: 1px solid #475569;
+        border-radius: 0.25rem; position: relative; margin-top: 1rem;
+      }
+      .mouse-pointer {
+        width: 16px; height: 16px; background: #22c55e;
+        border-radius: 50%; position: absolute;
+        left: 50%; top: 50%; transform: translate(-50%, -50%);
+        transition: transform 0.1s ease-out;
+      }
+      .log {
+        background: #0f172a; border: 1px solid #334155;
+        border-radius: 0.25rem; padding: 0.75rem;
+        font-family: monospace; font-size: 0.8rem;
+        max-height: 200px; overflow-y: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>BIHMO Air Hand Tracker</h1>
+
+      <div class="card">
+        <div class="status">
+          <div id="statusIndicator" class="status-indicator"></div>
+          <div>
+            <div class="status-text" id="statusText">Disconnected</div>
+            <div style="font-size: 0.8rem; color: #94a3b8;" id="portText">No port selected</div>
+          </div>
+        </div>
+        <select id="portSelect" class="port-select">
+          <option value="">Select serial port...</option>
+        </select>
+        <div style="display: flex; gap: 0.5rem;">
+          <button id="connectBtn">Connect</button>
+          <button id="disconnectBtn" class="danger" disabled>Disconnect</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="telemetry-grid">
+          <div class="telemetry-item">
+            <div class="telemetry-label">Roll (rad)</div>
+            <div class="telemetry-value" id="valRoll">0.000</div>
+          </div>
+          <div class="telemetry-item">
+            <div class="telemetry-label">Pitch (rad)</div>
+            <div class="telemetry-value" id="valPitch">0.000</div>
+          </div>
+          <div class="telemetry-item">
+            <div class="telemetry-label">Yaw (rad)</div>
+            <div class="telemetry-value" id="valYaw">0.000</div>
+          </div>
+        </div>
+        <div class="mouse-visual">
+          <div class="mouse-pointer" id="mousePointer"></div>
+        </div>
+        <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 0.5rem;">
+          Index finger ready = Left click
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+
+    <script>
+      const portSelect = document.getElementById('portSelect');
+      const connectBtn = document.getElementById('connectBtn');
+      const disconnectBtn = document.getElementById('disconnectBtn');
+      const statusIndicator = document.getElementById('statusIndicator');
+      const statusText = document.getElementById('statusText');
+      const portText = document.getElementById('portText');
+      const valRoll = document.getElementById('valRoll');
+      const valPitch = document.getElementById('valPitch');
+      const valYaw = document.getElementById('valYaw');
+      const mousePointer = document.getElementById('mousePointer');
+      const logEl = document.getElementById('log');
+
+      let pointerX = 50;
+      let pointerY = 50;
+
+      function log(msg) {
+        const div = document.createElement('div');
+        div.textContent = new Date().toLocaleTimeString() + ' ' + msg;
+        logEl.prepend(div);
+        if (logEl.children.length > 50) logEl.lastChild.remove();
+      }
+
+      async function refreshPorts() {
+        const ports = await window.__TAURI__.invoke('list_serial_ports');
+        portSelect.innerHTML = '<option value="">Select serial port...</option>';
+        ports.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.split(' (')[0];
+          opt.textContent = p;
+          portSelect.appendChild(opt);
+        });
+        log(`Found ${ports.length} serial port(s)`);
+      }
+
+      async function connect() {
+        const port = portSelect.value;
+        if (!port) return;
+        try {
+          const state = await window.__TAURI__.invoke('connect_serial', { port });
+          statusIndicator.classList.add('connected');
+          statusText.textContent = 'Connected';
+          portText.textContent = state.port || port;
+          connectBtn.disabled = true;
+          disconnectBtn.disabled = false;
+          log(`Connected to ${port}`);
+        } catch (e) {
+          log(`Connection failed: ${e}`);
+        }
+      }
+
+      async function disconnect() {
+        try {
+          await window.__TAURI__.invoke('disconnect_serial');
+          statusIndicator.classList.remove('connected');
+          statusText.textContent = 'Disconnected';
+          portText.textContent = 'No port selected';
+          connectBtn.disabled = false;
+          disconnectBtn.disabled = true;
+          log('Disconnected');
+        } catch (e) {
+          log(`Disconnect failed: ${e}`);
+        }
+      }
+
+      async function getState() {
+        const state = await window.__TAURI__.invoke('get_connection_state');
+        if (state.connected) {
+          statusIndicator.classList.add('connected');
+          statusText.textContent = 'Connected';
+          portText.textContent = state.port || '';
+          connectBtn.disabled = true;
+          disconnectBtn.disabled = false;
+        }
+      }
+
+      // Listen for telemetry events from Rust
+      window.__TAURI__.event('telemetry', (event) => {
+        const frame = event.payload;
+        const palm = frame.palm;
+        valRoll.textContent = palm.attitude.roll.toFixed(3);
+        valPitch.textContent = palm.attitude.pitch.toFixed(3);
+        valYaw.textContent = palm.attitude.yaw.toFixed(3);
+
+        // Move pointer based on roll/pitch (scale to visual)
+        pointerX = 50 + palm.attitude.roll * 40;
+        pointerY = 50 - palm.attitude.pitch * 40;
+        pointerX = Math.max(10, Math.min(90, pointerX));
+        pointerY = Math.max(10, Math.min(90, pointerY));
+        mousePointer.style.transform = `translate(${pointerX}%, ${pointerY}%)`;
+
+        const clickStatus = frame.fingers[0]?.status === 'Ready';
+        mousePointer.style.background = clickStatus ? '#ef4444' : '#22c55e';
+      });
+
+      connectBtn.addEventListener('click', connect);
+      disconnectBtn.addEventListener('click', disconnect);
+
+      // Initialize
+      refreshPorts();
+      getState();
+      setInterval(refreshPorts, 5000);
+    </script>
+  </body>
+</html>

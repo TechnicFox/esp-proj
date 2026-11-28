@@ -1,0 +1,21 @@
+[workspace]
+
+[package]
+name = "app"
+version = "0.1.0"
+description = "BIHMO Air Hand Tracker Desktop App"
+authors = ["you"]
+edition = "2024"
+
+[lib]
+name = "app_lib"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+eframe = "0.31"
+egui = "0.31"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0"
+serialport = "4.0"
+log = "0.4"
+env_logger = "0.11"

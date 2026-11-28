@@ -1,3 +1,6 @@
+[workspace]
+members = ["shared"]
+
 [package]
 edition      = "2024"
 name         = "esp-proj"
@@ -7,11 +10,42 @@ version      = "0.1.0"
 [[bin]]
 name = "esp-proj"
 path = "./src/bin/main.rs"
+required-features = ["esp-hal"]
+
+[features]
+default = ["esp-hal"]
+esp-hal = [
+  "dep:esp-hal",
+  "dep:esp-rtos",
+  "dep:esp-bootloader-esp-idf",
+  "dep:log",
+  "dep:embassy-net",
+  "dep:embedded-io",
+  "dep:embedded-io-async",
+  "dep:esp-alloc",
+  "dep:esp-println",
+  "dep:bt-hci",
+  "dep:embassy-executor",
+  "dep:embassy-time",
+  "dep:esp-radio",
+  "dep:smoltcp",
+  "dep:trouble-host",
+  "dep:critical-section",
+  "dep:static_cell",
+  "dep:embedded-hal",
+  "dep:embassy-futures",
+  "dep:embassy-sync",
+  "dep:embedded-hal",
+  "dep:shared-bus",
+  "dep:mpu6050-dmp",
+  "dep:lsm6dso",
+  "dep:xca9548a",
+]
 
 [dependencies]
-esp-hal = { version = "~1.2.2", features = ["esp32s3", "log-04", "unstable"] }
+esp-hal = { version = "~1.2.2", optional = true, features = ["esp32s3", "log-04", "unstable"] }
 
-esp-rtos = { version = "0.4.0", features = [
+esp-rtos = { version = "0.4.0", optional = true, features = [
   "embassy",
   "esp-alloc",
   "esp-radio",
@@ -19,25 +53,24 @@ esp-rtos = { version = "0.4.0", features = [
   "log-04",
 ] }
 
-esp-bootloader-esp-idf = { version = "0.6.0", features = ["esp32s3", "log-04"] }
-log                    = "0.4.27"
+esp-bootloader-esp-idf = { version = "0.6.0", optional = true, features = ["esp32s3", "log-04"] }
+log                    = { version = "0.4.27", optional = true }
 
-embassy-net = { version = "0.9.1", features = [
+embassy-net = { version = "0.9.1", optional = true, features = [
   "dhcpv4",
   "log",
   "medium-ethernet",
   "tcp",
-  "udp",
-] }
-embedded-io = "0.7.1"
-embedded-io-async = "0.7.0"
-esp-alloc = { version = "0.11.0", features = ["esp32s3"] }
-esp-println = { version = "0.18.0", features = ["esp32s3", "log-04"] }
-# for more networking protocol support see https://crates.io/crates/edge-net
-bt-hci = "0.9.0"
-embassy-executor = { version = "0.10.0", features = ["log"] }
-embassy-time = { version = "0.5.0", features = ["log"] }
-esp-radio = { version = "1.0.0-beta.1", features = [
+  "udp", ]
+}
+embedded-io = { version = "0.7.1", optional = true }
+embedded-io-async = { version = "0.7.0", optional = true }
+esp-alloc = { version = "0.11.0", optional = true, features = ["esp32s3"] }
+esp-println = { version = "0.18.0", optional = true, features = ["esp32s3", "log-04"] }
+bt-hci = { version = "0.9.0", optional = true }
+embassy-executor = { version = "0.10.0", optional = true, features = ["log"] }
+embassy-time = { version = "0.5.0", optional = true, features = ["log"] }
+esp-radio = { version = "1.0.0-beta.1", optional = true, features = [
   "ble",
   "coex",
   "esp-alloc",
@@ -46,7 +79,7 @@ esp-radio = { version = "1.0.0-beta.1", features = [
   "unstable",
   "wifi",
 ] }
-smoltcp = { version = "0.14.0", default-features = false, features = [
+smoltcp = { version = "0.14.0", optional = true, default-features = false, features = [
   "log",
   "medium-ethernet",
   "multicast",
@@ -57,12 +90,26 @@ smoltcp = { version = "0.14.0", default-features = false, features = [
   "socket-icmp",
   "socket-raw",
   "socket-tcp",
-  "socket-udp",
-] }
-trouble-host = { version = "0.7.0", features = ["gatt"] }
+  "socket-udp", 
+  ] }
+trouble-host = { version = "0.7.0", optional = true, features = ["gatt", "peripheral", "default-packet-pool"] }
 
-critical-section = "1.2.0"
-static_cell      = "2.1.1"
+critical-section = { version = "1.2.0", optional = true }
+static_cell      = { version = "2.1.1", optional = true }
+embedded-hal     = { version = "1", optional = true }
+embassy-futures  = { version = "0.1", optional = true }
+embassy-sync     = { version = "0.8", optional = true }
+libm             = "0.2"
+
+# BIHMO Air hand-tracker firmware deps
+mpu6050-dmp = { version = "0.6.1", optional = true }
+lsm6dso = { version = "0.2.1", optional = true }
+xca9548a = { version = "1.0.0", optional = true }
+shared-bus = { version = "0.3.1", optional = true }
+serde = { version = "1.0.228", default-features = false, features = ["derive"] }
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
+heapless = "0.8"
+shared = { path = "shared" }
 
 
 # For fine tuning these settings, please refer to https://doc.rust-lang.org/cargo/reference/profiles.html

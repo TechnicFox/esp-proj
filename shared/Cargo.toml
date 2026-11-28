@@ -1,0 +1,12 @@
+[package]
+edition = "2024"
+name = "shared"
+rust-version = "1.95"
+version = "0.1.0"
+
+[dependencies]
+serde = { version = "1.0.228", default-features = false, features = ["derive"] }
+
+[lib]
+# no_std by default; serde derives work without alloc for fixed-size types
+path = "src/lib.rs"
